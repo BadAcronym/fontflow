@@ -10,7 +10,7 @@ int main
 (
     void
 ){
-    BinBuffer file = pdReadBinFile(FONT_PATH);
+    BinBuffer file = pdBBReadFile(FONT_PATH);
 
     FontData font = {0};
     font.data = file.data;
@@ -32,6 +32,7 @@ int main
         pdArrFree(glyphs[i].xCoordinates);
         pdArrFree(glyphs[i].yCoordinates);
     }
+
     pdArrFree(glyphs);
     pdArrFree(alphabet);
     free(file.data);
