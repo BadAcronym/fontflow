@@ -12,18 +12,28 @@ else
     build=$1
 fi
 
+if [[ $1 = "trace" ]]
+then
+    linkbuild="debug"
+else
+    linkbuild=$build
+fi
+
 args_always="-DBUILD_LINUX \
 src/fontflow_main.c \
 src/fontflow_cmap.c \
 src/fontflow_glyf.c \
-src/fontflowtest.c \
-vendor/puddle/src/pd_util.c \
-vendor/puddle/src/pd_string_view.c \
--Iinclude/ \
--Ivendor/puddle/include/ \
+src/linux_fontflow_test.c \
+vendor/river2D/vendor/imgsurf/vendor/datasurf/vendor/puddle/src/pd_util.c \
+vendor/river2D/vendor/imgsurf/vendor/datasurf/vendor/puddle/src/pd_string_view.c \
 -std=gnu99 \
+-Iinclude/ \
+-Ivendor/river2D/include/ \
+-Ivendor/river2D/vendor/imgsurf/vendor/datasurf/vendor/puddle/include/ \
+-Lvendor/river2D/bin/$linkbuild \
 -Wextra -Wall -Wpedantic -Wconversion -Wshadow -Wsign-compare -Wtype-limits -Wunused \
--fuse-ld=mold"
+-fuse-ld=mold \
+-lriver2Dcommon"
 
 args_release="-O2"
 
@@ -32,10 +42,26 @@ args_debug="-DDEBUG -DFF_PRI_DEBUG -g -O0"
 args_asan="$args_debug -DASAN \
 -fsanitize=address,leak,undefined \
 -fno-omit-frame-pointer \
--static-libasan \
--O0"
+-static-libasan"
 
 args_trace="$args_debug -DFF_PRI_TRACE"
+
+function compile_engine()
+{
+    if [[ ! -f "./vendor/river2D/run" ]]
+    then
+        echo -e "\033[31m\nERROR: can't find river2D's run script.\n\033[0m"
+        exit 5;
+    fi
+
+    pushd "./vendor/river2D/" > /dev/null
+    ./run $1
+    if [[ $? != 0 ]]
+    then
+        exit 3;
+    fi
+    popd > /dev/null
+}
 
 function compile()
 {
@@ -85,18 +111,22 @@ fi
 
 if [[ $build = "release" ]]
 then
+    compile_engine $build
     compile "$args_always $args_release -march=$arch"
 else
 if [[ $build = "debug" ]]
 then
+    compile_engine $build
     compile "$args_always $args_debug -march=$arch"
 else
 if [[ $build = "asan" ]]
 then
+    compile_engine $build
     compile "$args_always $args_asan -march=$arch"
 else
 if [[ $build = "trace" ]]
 then
+    compile_engine debug
     compile "$args_always $args_trace -march=$arch"
 else
     echo -e "\033[31m\nERROR: invalid make config: $build.\033[0m"
