@@ -237,7 +237,7 @@ glyf readGlyph
     #ifdef FF_PRI_TRACE
     for(u16 i = 0; i < numberOfPoints; ++i)
     {
-        FF_TRACE("point: (%5"PRIi16", %5"PRIi16"), ON_POINT: %"PRIu8,
+        FF_TRACE("point: (%5"PRIi16", %5"PRIi16"), ON_CURVE: %"PRIu8,
                  glyph.xCoordinates[i], glyph.yCoordinates[i],
                  (glyph.flags[i] & FF_FLAG_ON_CURVE_POINT) != 0);
     }
