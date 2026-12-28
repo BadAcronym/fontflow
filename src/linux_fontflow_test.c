@@ -62,14 +62,14 @@ void ffDrawGlyph
     i16        offsetX,
     i16        offsetY
 ){
-    // HACK: font size regulated here
-    i16 s = 15;
+    // HACK: font size regulated here, which is... something.
+    i16 s = 20;
 
     // HACK: point/line thickness
-    u08 thickness = 2;
+    u08 thickness = 1;
 
     // LOOKUP: how many steps to be pixel-perfect?
-    f32 step = 1.0f / 512.0f;
+    f32 step = 1.0f / 128.0f;
 
     u16 contourStart = 0;
 
@@ -363,8 +363,8 @@ void ffInit
 
     glyf *glyphs = ffFindGlyphs(font, alphabet);
 
-    rvCreateImage(engine, &engine->planes[FF_BG0], 1920, 1080);
-    for(u64 index = 0; index < 1920 * 1080 * 4; index += 4)
+    rvCreateImage(engine, &engine->planes[FF_BG0], 640, 360);
+    for(u64 index = 0; index < 640 * 360 * 4; index += 4)
     {
         engine->planes[FF_BG0].data[index + 3] = 255;
     }
@@ -373,32 +373,12 @@ void ffInit
     // we need to figure out automatic offsets by font data at some point.
 
     // Aa
-    ffDrawGlyph(&glyphs[0], &engine->planes[FF_BG0], RV_BPP, 15,  50);
-    ffDrawGlyph(&glyphs[1], &engine->planes[FF_BG0], RV_BPP, 125, 71);
+    ffDrawGlyph(&glyphs[0], &engine->planes[FF_BG0], RV_BPP, 10, 10);
+    ffDrawGlyph(&glyphs[1], &engine->planes[FF_BG0], RV_BPP, 90, 25);
 
     // Bb
-    ffDrawGlyph(&glyphs[2], &engine->planes[FF_BG0], RV_BPP, 250, 50);
-    ffDrawGlyph(&glyphs[3], &engine->planes[FF_BG0], RV_BPP, 350, 42);
-
-    // Cc
-    ffDrawGlyph(&glyphs[4], &engine->planes[FF_BG0], RV_BPP, 475, 43);
-    ffDrawGlyph(&glyphs[5], &engine->planes[FF_BG0], RV_BPP, 575, 67);
-
-    // Dd
-    ffDrawGlyph(&glyphs[6], &engine->planes[FF_BG0], RV_BPP, 700, 43);
-    ffDrawGlyph(&glyphs[7], &engine->planes[FF_BG0], RV_BPP, 815, 38);
-
-    // Ee
-    ffDrawGlyph(&glyphs[8], &engine->planes[FF_BG0], RV_BPP, 950, 50);
-    ffDrawGlyph(&glyphs[9], &engine->planes[FF_BG0], RV_BPP, 1050, 70);
-
-    // Ff
-    ffDrawGlyph(&glyphs[10], &engine->planes[FF_BG0], RV_BPP, 1200, 50);
-    ffDrawGlyph(&glyphs[11], &engine->planes[FF_BG0], RV_BPP, 1300, 45);
-
-    // Gg
-    ffDrawGlyph(&glyphs[12], &engine->planes[FF_BG0], RV_BPP, 1400, 50);
-    ffDrawGlyph(&glyphs[13], &engine->planes[FF_BG0], RV_BPP, 1525, 50);
+    ffDrawGlyph(&glyphs[2], &engine->planes[FF_BG0], RV_BPP, 160, 11);
+    ffDrawGlyph(&glyphs[3], &engine->planes[FF_BG0], RV_BPP, 225, 5);
 
     rvSyncImage(engine, &engine->planes[FF_BG0], true);
 
