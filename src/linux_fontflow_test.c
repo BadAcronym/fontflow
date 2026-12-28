@@ -54,7 +54,7 @@ void ffDrawGlyph
     i16        offsetY
 ){
     // HACK: font size regulated here
-    i16 s = 4;
+    i16 s = 15;
 
     // HACK: point/line thickness
     u08 thickness = 3;
@@ -136,6 +136,9 @@ void ffDrawGlyph
         // really.
         if(currOnCurve && nextOnCurve)
         {
+            // FIXME: drawing nonsensical lines sometimes?
+            FF_TRACE("ON -> ON");
+
             for(f32 t = 0; t < 1.0f; t += step)
             {
                 i16 lerpX = ffLerp16(glyphPointX, nextX, t);
@@ -156,6 +159,8 @@ void ffDrawGlyph
         }
         else if(currOnCurve && !nextOnCurve && !afterNextOnCurve)
         {
+            FF_TRACE("ON -> OFF -> ON");
+
             i16 onCurveX = (nextX + afterNextX) / 2;
             i16 onCurveY = (nextY + afterNextY) / 2;
             for(f32 t = 0; t < 1.0f; t += step)
@@ -184,6 +189,12 @@ void ffDrawGlyph
                     for(u08 x = 0; x < thickness; ++x)
                     {
                         xOffset = (u64)(lerpX + x) * bpp;
+                        #ifdef DEBUG
+                        image->data[yOffset + xOffset + 0] = 0;
+                        image->data[yOffset + xOffset + 1] = 255;
+                        image->data[yOffset + xOffset + 2] = 0;
+                        continue;
+                        #endif
                         image->data[yOffset + xOffset + 0] = 255;
                         image->data[yOffset + xOffset + 1] = 255;
                         image->data[yOffset + xOffset + 2] = 255;
@@ -193,8 +204,64 @@ void ffDrawGlyph
         }
         else if(!currOnCurve && !nextOnCurve && afterNextOnCurve)
         {
+            // FIXME: drawing nonsensical lines sometimes?
+            FF_TRACE("OFF -> OFF -> ON");
+
             i16 onCurveX = (glyphPointX + nextX) / 2;
             i16 onCurveY = (glyphPointY + nextY) / 2;
+            for(f32 t = 0; t < 1.0f; t += step)
+            {
+                // show implicit on-curve point
+                #ifdef DEBUG
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(onCurveY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(onCurveX + x) * bpp;
+                        #ifdef DEBUG
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 0;
+                        image->data[yOffset + xOffset + 2] = 0;
+                        continue;
+                        #endif
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 128;
+                        image->data[yOffset + xOffset + 2] = 128;
+                    }
+                }
+                #endif
+
+                i16 lerpX = ffLerpBezier(onCurveX, afterNextX, nextX, t);
+                i16 lerpY = ffLerpBezier(onCurveY, afterNextY, nextY, t);
+
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(lerpY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(lerpX + x) * bpp;
+                        #ifdef DEBUG
+                        image->data[yOffset + xOffset + 0] = 0;
+                        image->data[yOffset + xOffset + 1] = 0;
+                        image->data[yOffset + xOffset + 2] = 255;
+                        continue;
+                        #endif
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 255;
+                        image->data[yOffset + xOffset + 2] = 255;
+                    }
+                }
+            }
+        }
+        else if(!currOnCurve && !nextOnCurve && !afterNextOnCurve)
+        {
+            FF_TRACE("OFF -> OFF -> OFF");
+
+            i16 onCurveX = (glyphPointX + nextX) / 2;
+            i16 onCurveY = (glyphPointY + nextY) / 2;
+            i16 secondOnCurveX = (nextX + afterNextX) / 2;
+            i16 secondOnCurveY = (nextY + afterNextY) / 2;
             for(f32 t = 0; t < 1.0f; t += step)
             {
                 // show implicit on-curve point
@@ -212,8 +279,8 @@ void ffDrawGlyph
                 }
                 #endif
 
-                i16 lerpX = ffLerpBezier(onCurveX, afterNextX, nextX, t);
-                i16 lerpY = ffLerpBezier(onCurveY, afterNextY, nextY, t);
+                i16 lerpX = ffLerpBezier(onCurveX, secondOnCurveX, nextX, t);
+                i16 lerpY = ffLerpBezier(onCurveY, secondOnCurveY, nextY, t);
 
                 for(u08 y = 0; y < thickness; ++y)
                 {
@@ -221,6 +288,12 @@ void ffDrawGlyph
                     for(u08 x = 0; x < thickness; ++x)
                     {
                         xOffset = (u64)(lerpX + x) * bpp;
+                        #ifdef DEBUG
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 255;
+                        image->data[yOffset + xOffset + 2] = 128;
+                        continue;
+                        #endif
                         image->data[yOffset + xOffset + 0] = 255;
                         image->data[yOffset + xOffset + 1] = 255;
                         image->data[yOffset + xOffset + 2] = 255;
@@ -228,7 +301,6 @@ void ffDrawGlyph
                 }
             }
         }
-        // TODO: probably have to deal with off off off off, as well
     }
 }
 
@@ -257,8 +329,22 @@ void ffInit
 
     // NOTE: for now, just draw 'Aa' manually.
     // we need to figure out automatic offsets by font data at some point.
-    ffDrawGlyph(&glyphs[0], &engine->planes[FF_BG0], RV_BPP, 50, 50);
-    ffDrawGlyph(&glyphs[1], &engine->planes[FF_BG0], RV_BPP, 450, 121);
+
+    // Aa
+    ffDrawGlyph(&glyphs[0], &engine->planes[FF_BG0], RV_BPP, 15,  50);
+    ffDrawGlyph(&glyphs[1], &engine->planes[FF_BG0], RV_BPP, 125, 71);
+
+    // Bb
+    ffDrawGlyph(&glyphs[2], &engine->planes[FF_BG0], RV_BPP, 250, 50);
+    ffDrawGlyph(&glyphs[3], &engine->planes[FF_BG0], RV_BPP, 350, 42);
+
+    // Cc
+    ffDrawGlyph(&glyphs[4], &engine->planes[FF_BG0], RV_BPP, 475, 43);
+    ffDrawGlyph(&glyphs[5], &engine->planes[FF_BG0], RV_BPP, 575, 67);
+
+    // Dd
+    ffDrawGlyph(&glyphs[6], &engine->planes[FF_BG0], RV_BPP, 700, 43);
+    ffDrawGlyph(&glyphs[7], &engine->planes[FF_BG0], RV_BPP, 815, 38);
 
     rvSyncImage(engine, &engine->planes[FF_BG0], true);
 
