@@ -1,6 +1,7 @@
 #include "fontflow.h"
 #include "ff_print_macros.h"
 
+#include "pd_stack.h"
 #include "pd_dyn_arr.h"
 
 #include <inttypes.h>
@@ -31,8 +32,8 @@ glyf readGlyph
         end   = (font->loca16[glyphIndex + 1] >> 8)
         | (u16)((font->loca16[glyphIndex + 1] & 0xFF) << 8);
 
-        start     *= 2;
-        end *= 2;
+        start *= 2;
+        end   *= 2;
     }
     else // font->loca32
     {
@@ -86,7 +87,8 @@ glyf readGlyph
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
     glyph.endPtsOfContours = (u16*)&glyphData[start];
@@ -94,12 +96,14 @@ glyf readGlyph
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
     glyph.instructionLength  = (u16)(glyphData[start++] << 8);
@@ -107,7 +111,8 @@ glyf readGlyph
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
     if(glyph.instructionLength)
@@ -118,12 +123,16 @@ glyf readGlyph
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
-    u16 numberOfPoints  = (glyph.endPtsOfContours[glyph.numberOfContours-1] >> 8);
-    numberOfPoints     |= (glyph.endPtsOfContours[glyph.numberOfContours-1] & 0xFF) << 8;
+    u16 numberOfPoints;
+    numberOfPoints  = (glyph.endPtsOfContours[glyph.numberOfContours - 1] >> 8);
+    numberOfPoints |= (glyph.endPtsOfContours[glyph.numberOfContours - 1] & 0xFF) << 8;
     ++numberOfPoints;
+
+    glyph.numberOfPoints = numberOfPoints;
 
     pdArrReserve(glyph.flags, numberOfPoints);
     for(u16 i = 0; i < numberOfPoints; ++i)
@@ -160,7 +169,8 @@ glyf readGlyph
     {
         if(start > end)
         {
-            goto error;
+            FF_ERROR("read past the end of the glyph.");
+            return (glyf){0};
         }
         i16 xCoord = 0;
         if(glyph.flags[i] & FF_FLAG_X_SHORT_VECTOR)
@@ -200,7 +210,8 @@ glyf readGlyph
     {
         if(start > end)
         {
-            goto error;
+            FF_ERROR("read past the end of the glyph.");
+            return (glyf){0};
         }
         i16 yCoord = 0;
         if(glyph.flags[i] & FF_FLAG_Y_SHORT_VECTOR)
@@ -245,14 +256,11 @@ glyf readGlyph
 
     if(start > end)
     {
-        goto error;
+        FF_ERROR("read past the end of the glyph.");
+        return (glyf){0};
     }
 
     return glyph;
-
-error:
-    FF_ERROR("read past the end of the glyph.");
-    return (glyf){0};
 }
 
 f_internal u16 getGlyphIndex
@@ -292,10 +300,10 @@ glyf* ffFindGlyphs
     FontData *font,
     u16      *input
 ){
-    u16 *arr = 0;
-    pdArrReserve(arr, pdArrSize(input));
-    memcpy(arr, input, pdArrSize(input) * 2);
-    pdArrSize(arr) = pdArrSize(input);
+    u16 *stack = 0;
+    pdStackReserve(stack, pdArrSize(input));
+    memcpy(stack, input, pdArrSize(input) * sizeof(u16));
+    pdStackSize(stack) = pdArrSize(input);
 
     glyf *glyphs = 0;
     pdArrReserve(glyphs, pdArrSize(input));
@@ -304,30 +312,34 @@ glyf* ffFindGlyphs
     u16 *startCode = font->cmap.startCode;
     u16 *endCode   = font->cmap.endCode;
     u16 segCount   = font->cmap.segCountX2 / 2;
+    u16 current = 0;
+
     for(u16 i = 0; i < segCount; ++i)
     {
         u16 j = 0;
-        while(j < pdArrSize(arr))
+        while(j < pdStackSize(stack))
         {
             u16 fixedStartCode  = (startCode[i] >> 8);
             fixedStartCode     |= (startCode[i] & 0xFF) << 8;
             u16 fixedEndCode    = (endCode[i] >> 8);
             fixedEndCode       |= (endCode[i] & 0xFF) << 8;
 
-            if(fixedStartCode <= arr[j] && fixedEndCode >= arr[j])
+            if(fixedStartCode <= stack[j] && fixedEndCode >= stack[j])
             {
-                u16 glyphIndex = getGlyphIndex(&font->cmap, i, arr[j], fixedStartCode);
+                pdStackPop(stack, current);
+                u16 glyphIndex = getGlyphIndex(&font->cmap, i, current, fixedStartCode);
 
                 FF_DEBUG("glyphIndex of '%c' (0x%X) is %3"PRIu16".",
-                         arr[j], arr[j], glyphIndex);
+                         current, current, glyphIndex);
 
                 FF_ASSERT(glyphIndex < font->maxp.numGlyphs, "glyphIndex of %"PRIu16
                           " is outside the valid range (< %"PRIu16")",
                           glyphIndex, font->maxp.numGlyphs);
 
-                pdArrPush(glyphs, readGlyph(font, glyphIndex));
+                glyf tmp = readGlyph(font, glyphIndex);
+                tmp.character = current;
 
-                pdArrRemove(arr, j, 0);
+                pdArrPush(glyphs, tmp);
             }
             else
             {
@@ -336,7 +348,7 @@ glyf* ffFindGlyphs
         }
     }
 
-    pdArrFree(arr);
+    pdArrFree(stack);
 
     return glyphs;
 }

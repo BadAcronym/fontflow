@@ -7,6 +7,8 @@
 #define f_internal static
 #define s_global   static
 
+#define FF_BG0 0
+
 #define FF_FLAG_ON_CURVE_POINT 0x01
 #define FF_FLAG_X_SHORT_VECTOR 0x02
 #define FF_FLAG_Y_SHORT_VECTOR 0x04
@@ -139,6 +141,8 @@ cmap;
 
 typedef struct glyf
 {
+    u16 character;
+    u16 numberOfPoints;
     i16 numberOfContours;
     i16 xMin;
     i16 yMin;
