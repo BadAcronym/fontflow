@@ -157,6 +157,11 @@ void ffDrawGlyph
                 }
             }
         }
+        else if(nextOnCurve)
+        {
+            FF_TRACE("SKIPPING");
+            continue;
+        }
         else if(currOnCurve && !nextOnCurve && !afterNextOnCurve)
         {
             FF_TRACE("ON -> OFF -> ON");
@@ -345,6 +350,18 @@ void ffInit
     // Dd
     ffDrawGlyph(&glyphs[6], &engine->planes[FF_BG0], RV_BPP, 700, 43);
     ffDrawGlyph(&glyphs[7], &engine->planes[FF_BG0], RV_BPP, 815, 38);
+
+    // Ee
+    ffDrawGlyph(&glyphs[8], &engine->planes[FF_BG0], RV_BPP, 950, 50);
+    ffDrawGlyph(&glyphs[9], &engine->planes[FF_BG0], RV_BPP, 1050, 70);
+
+    // Ff
+    ffDrawGlyph(&glyphs[10], &engine->planes[FF_BG0], RV_BPP, 1200, 50);
+    ffDrawGlyph(&glyphs[11], &engine->planes[FF_BG0], RV_BPP, 1300, 45);
+
+    // Gg
+    ffDrawGlyph(&glyphs[12], &engine->planes[FF_BG0], RV_BPP, 1400, 50);
+    ffDrawGlyph(&glyphs[13], &engine->planes[FF_BG0], RV_BPP, 1525, 50);
 
     rvSyncImage(engine, &engine->planes[FF_BG0], true);
 
