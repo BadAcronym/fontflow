@@ -32,74 +32,114 @@ i16 ffLerp16
     return (i16)(v1 * (1.0f - t) + (v2 * t));
 }
 
-// TODO: use whatever abstraction I've created here, like ffDrawGlyph or something,
-// instead of parsing & drawing the bezier curves here
-void ffInit
+i16 ffLerpBezier
 (
-    EngineData *engine,
-    FontData   *font
+    i16 fro,
+    i16 to,
+    i16 inter,
+    f32 t
 ){
-    pdArr(u16) alphabet = 0;
+    i16 ab = ffLerp16(fro, inter, t);
+    i16 bc = ffLerp16(inter, to, t);
 
-    for(i08 i = 25; i > -1; --i)
-    {
-        pdArrPush(alphabet, (u16)('a' + i));
-        pdArrPush(alphabet, (u16)('A' + i));
-    }
+    return ffLerp16(ab, bc, t);
+}
 
-    glyf *glyphs = ffFindGlyphs(font, alphabet);
-
-    rvCreateImage(engine, &engine->planes[FF_BG0], 1920, 1080);
-    for(u64 index = 0; index < 1920 * 1080 * 4; index += 4)
-    {
-        engine->planes[FF_BG0].data[index + 3] = 255;
-    }
-
+void ffDrawGlyph
+(
+    glyf       *glyph,
+    RiverImage *image,
+    u08        bpp,
+    i16        offsetX,
+    i16        offsetY
+){
     // HACK: font size regulated here
     i16 s = 4;
 
-    i16 lastGlyphPointX = 0;
-    i16 lastGlyphPointY = 0;
+    // HACK: point/line thickness
+    u08 thickness = 3;
 
-    // HACK: base offset so we don't draw on the top left of the screen
-    u64 ofs = 100;
+    // LOOKUP: how many steps to be pixel-perfect?
+    f32 step = 1.0f / 512.0f;
 
-    // NOTE: for now, just put a char on the screen
-    glyf glyph = glyphs[0];
+    i16  glyphPointX      = 0;
+    i16  glyphPointY      = 0;
+    i16  nextX            = 0;
+    i16  nextY            = 0;
+    i16  afterNextX       = 0;
+    i16  afterNextY       = 0;
+    bool currOnCurve      = 0;
+    bool nextOnCurve      = 0;
+    bool afterNextOnCurve = 0;
 
-    u08 bpp = RV_BPP;
-    RiverImage *image = &engine->planes[FF_BG0];
-    // TODO: absorb above/below into function
-    // ffDrawGlyph(glyph, image, bpp, offsetX, offsetY);
-
-    for(u16 j = 0; j < glyph.numberOfPoints; ++j)
+    for(u16 i = 0; i < glyph->numberOfPoints; ++i)
     {
-        i16 glyphPointY = (i16)ofs + (glyph.yMax - glyph.yCoordinates[j] - glyph.yMin) / s;
-        i16 glyphPointX = (i16)ofs + (glyph.xCoordinates[j] - glyph.xMin) / s;
+        currOnCurve = glyph->flags[i] & FF_FLAG_ON_CURVE_POINT;
+        glyphPointX = offsetX + (glyph->xCoordinates[i] - glyph->xMin) / s;
+        glyphPointY = offsetY + (glyph->yMax -
+                                 glyph->yCoordinates[i] - glyph->yMin) / s;
 
-        u64 yOffset   = 0;
-        u64 xOffset   = 0;
-        u08 thickness = 3;
+        // DEBUG: draw point independent of line
+        u64 yOffset = 0;
+        u64 xOffset = 0;
         for(u08 y = 0; y < thickness; ++y)
         {
             yOffset = (u64)(glyphPointY + y) * image->width * bpp;
             for(u08 x = 0; x < thickness; ++x)
             {
                 xOffset = (u64)(glyphPointX + x) * bpp;
-                image->data[yOffset + xOffset + 0] = 255;
-                image->data[yOffset + xOffset + 1] = 255;
-                image->data[yOffset + xOffset + 2] = 255;
+                if(currOnCurve)
+                {
+                    image->data[yOffset + xOffset + 0] = 255;
+                    image->data[yOffset + xOffset + 1] = 255;
+                    image->data[yOffset + xOffset + 2] = 255;
+                }
+                #ifdef DEBUG
+                if(!currOnCurve)
+                {
+                    image->data[yOffset + xOffset + 0] = 128;
+                    image->data[yOffset + xOffset + 1] = 128;
+                    image->data[yOffset + xOffset + 2] = 255;
+                }
+                #endif
             }
         }
 
-        if(j > 1)
+        if(i == glyph->numberOfPoints - 1)
         {
-            // LOOKUP: how many steps to be pixel-perfect?
-            f32 step = 1.0f / 512.0f;
+            // no next or second next?
+            //
+            continue;
+            //
+        }
+        else if(i == glyph->numberOfPoints - 2)
+        {
+            // next yes, second next no
+            //
+            continue;
+            //
+        }
+        else
+        {
+            nextOnCurve = glyph->flags[i + 1] & FF_FLAG_ON_CURVE_POINT;
+            nextX = offsetX + (glyph->xCoordinates[i + 1] - glyph->xMin) / s;
+            nextY = offsetY + (glyph->yMax -
+                               glyph->yCoordinates[i + 1] - glyph->yMin) / s;
+
+            afterNextOnCurve = glyph->flags[i + 2] & FF_FLAG_ON_CURVE_POINT;
+            afterNextX = offsetX + (glyph->xCoordinates[i + 2] - glyph->xMin) / s;
+            afterNextY = offsetY + (glyph->yMax -
+                                    glyph->yCoordinates[i + 2] - glyph->yMin) / s;
+        }
+
+        // PERF: can opt this straight line to just... well, no interpolation needed,
+        // really.
+        if(currOnCurve && nextOnCurve)
+        {
             for(f32 t = 0; t < 1.0f; t += step)
             {
-                i16 lerpY = ffLerp16(lastGlyphPointY, glyphPointY, t);
-                i16 lerpX = ffLerp16(lastGlyphPointX, glyphPointX, t);
+                i16 lerpX = ffLerp16(glyphPointX, nextX, t);
+                i16 lerpY = ffLerp16(glyphPointY, nextY, t);
 
                 for(u08 y = 0; y < thickness; ++y)
                 {
@@ -114,12 +154,111 @@ void ffInit
                 }
             }
         }
+        else if(currOnCurve && !nextOnCurve && !afterNextOnCurve)
+        {
+            i16 onCurveX = (nextX + afterNextX) / 2;
+            i16 onCurveY = (nextY + afterNextY) / 2;
+            for(f32 t = 0; t < 1.0f; t += step)
+            {
+                // show implicit on-curve point
+                #ifdef DEBUG
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(onCurveY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(onCurveX + x) * bpp;
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 128;
+                        image->data[yOffset + xOffset + 2] = 128;
+                    }
+                }
+                #endif
 
-        lastGlyphPointY = glyphPointY;
-        lastGlyphPointX = glyphPointX;
+                i16 lerpX = ffLerpBezier(glyphPointX, onCurveX, nextX, t);
+                i16 lerpY = ffLerpBezier(glyphPointY, onCurveY, nextY, t);
+
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(lerpY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(lerpX + x) * bpp;
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 255;
+                        image->data[yOffset + xOffset + 2] = 255;
+                    }
+                }
+            }
+        }
+        else if(!currOnCurve && !nextOnCurve && afterNextOnCurve)
+        {
+            i16 onCurveX = (glyphPointX + nextX) / 2;
+            i16 onCurveY = (glyphPointY + nextY) / 2;
+            for(f32 t = 0; t < 1.0f; t += step)
+            {
+                // show implicit on-curve point
+                #ifdef DEBUG
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(onCurveY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(onCurveX + x) * bpp;
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 128;
+                        image->data[yOffset + xOffset + 2] = 128;
+                    }
+                }
+                #endif
+
+                i16 lerpX = ffLerpBezier(onCurveX, afterNextX, nextX, t);
+                i16 lerpY = ffLerpBezier(onCurveY, afterNextY, nextY, t);
+
+                for(u08 y = 0; y < thickness; ++y)
+                {
+                    yOffset = (u64)(lerpY + y) * image->width * bpp;
+                    for(u08 x = 0; x < thickness; ++x)
+                    {
+                        xOffset = (u64)(lerpX + x) * bpp;
+                        image->data[yOffset + xOffset + 0] = 255;
+                        image->data[yOffset + xOffset + 1] = 255;
+                        image->data[yOffset + xOffset + 2] = 255;
+                    }
+                }
+            }
+        }
+        // TODO: probably have to deal with off off off off, as well
     }
-    // FIXME: connect last point back to previous?
-    // FIXME: not all points should be connected, respect ON_CURVE settings
+}
+
+// TODO: use whatever abstraction I've created here, like ffDrawGlyph or something,
+// instead of parsing & drawing the bezier curves here
+void ffInit
+(
+    EngineData *engine,
+    FontData   *font
+){
+    pdArr(u16) alphabet = 0;
+
+    for(u08 i = 0; i < 26; ++i)
+    {
+        pdArrPush(alphabet, (u16)('z' - i));
+        pdArrPush(alphabet, (u16)('Z' - i));
+    }
+
+    glyf *glyphs = ffFindGlyphs(font, alphabet);
+
+    rvCreateImage(engine, &engine->planes[FF_BG0], 1920, 1080);
+    for(u64 index = 0; index < 1920 * 1080 * 4; index += 4)
+    {
+        engine->planes[FF_BG0].data[index + 3] = 255;
+    }
+
+    // NOTE: for now, just draw 'Aa' manually.
+    // we need to figure out automatic offsets by font data at some point.
+    ffDrawGlyph(&glyphs[0], &engine->planes[FF_BG0], RV_BPP, 50, 50);
+    ffDrawGlyph(&glyphs[1], &engine->planes[FF_BG0], RV_BPP, 450, 121);
 
     rvSyncImage(engine, &engine->planes[FF_BG0], true);
 
