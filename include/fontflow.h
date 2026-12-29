@@ -241,6 +241,17 @@ extern glyf readGlyph
     u32      glyph
 );
 
+extern void ffDrawGlyph
+(
+    glyf *glyph,
+    u08  *imgData,
+    u64  imgWidth,
+    f32  fontSize,
+    u08  bpp,
+    i16  offsetX,
+    i16  offsetY
+);
+
 #define FF_PLATFORM_ID_UNICODE   0
 #define FF_PLATFORM_ID_MACINTOSH 1
 #define FF_PLATFORM_ID_MICROSOFT 3
