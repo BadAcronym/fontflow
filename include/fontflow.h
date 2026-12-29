@@ -200,6 +200,13 @@ typedef struct maxp
 }
 maxp;
 
+typedef struct ffCoordinate
+{
+    i16 x;
+    i16 y;
+}
+ffCoordinate;
+
 typedef struct FontData
 {
     u08  *data;
