@@ -18,6 +18,7 @@ s_global StringView bslnIdent = { .data = "bsln", .size = 4 };
 s_global StringView cmapIdent = { .data = "cmap", .size = 4 };
 s_global StringView cvarIdent = { .data = "cvar", .size = 4 };
 s_global StringView cvtIdent  = { .data = "cvt ", .size = 4 };
+s_global StringView DSIGIdent = { .data = "DSIG", .size = 4 };
 s_global StringView EBSCIdent = { .data = "EBSC", .size = 4 };
 s_global StringView fdscIdent = { .data = "fdsc", .size = 4 };
 s_global StringView featIdent = { .data = "feat", .size = 4 };
@@ -42,6 +43,7 @@ s_global StringView kerxIdent = { .data = "kerx", .size = 4 };
 s_global StringView lcarIdent = { .data = "lcar", .size = 4 };
 s_global StringView locaIdent = { .data = "loca", .size = 4 };
 s_global StringView ltagIdent = { .data = "ltag", .size = 4 };
+s_global StringView LTSHIdent = { .data = "LTSH", .size = 4 };
 s_global StringView MATHIdent = { .data = "MATH", .size = 4 };
 s_global StringView maxpIdent = { .data = "maxp", .size = 4 };
 s_global StringView metaIdent = { .data = "meta", .size = 4 };
@@ -55,6 +57,7 @@ s_global StringView prepIdent = { .data = "prep", .size = 4 };
 s_global StringView propIdent = { .data = "prop", .size = 4 };
 s_global StringView sbixIdent = { .data = "sbix", .size = 4 };
 s_global StringView trakIdent = { .data = "trak", .size = 4 };
+s_global StringView VDMXIdent = { .data = "VDMX", .size = 4 };
 s_global StringView vheaIdent = { .data = "vhea", .size = 4 };
 s_global StringView vmtxIdent = { .data = "vmtx", .size = 4 };
 s_global StringView xrefIdent = { .data = "xref", .size = 4 };
@@ -446,6 +449,10 @@ void ffReadFont
         {
             // ignore its data for now
         }
+        else if(pdSVSame(table.tag, DSIGIdent))
+        {
+            // ignore its data for now
+        }
         else if(pdSVSame(table.tag, EBSCIdent))
         {
             // ignore its data for now
@@ -542,6 +549,10 @@ void ffReadFont
         {
             // ignore its data for now
         }
+        else if(pdSVSame(table.tag, LTSHIdent))
+        {
+            // ignore its data for now
+        }
         else if(pdSVSame(table.tag, MATHIdent))
         {
             // ignore its data for now
@@ -591,6 +602,10 @@ void ffReadFont
             // ignore its data for now
         }
         else if(pdSVSame(table.tag, trakIdent))
+        {
+            // ignore its data for now
+        }
+        else if(pdSVSame(table.tag, VDMXIdent))
         {
             // ignore its data for now
         }
@@ -729,6 +744,8 @@ f_internal void drawQuadCurve
     //     zeta = (-a*c + a*N + b^2 - 2*b*N + c*N)
     //     t1 =   ((sqrt(zeta) + a - b) / (a - 2b + c))
     //     t2 = - ((sqrt(zeta) - a + b) / (a - 2b + c))
+    //
+    // where a, b, c are fro.y, inter.y and to.y.
 
     f32 step = 1.0f / 128.0f;
     for(f32 t = 0; t < 1.0f; t += step)

@@ -9,7 +9,7 @@
 #include <dlfcn.h>
 #include <inttypes.h>
 
-#define FONT_PATH "fonts/dejavu/DejaVuSans.ttf"
+#define FONT_PATH "fonts/comic-sans-ms-regular.ttf"
 
 #define BILLION 1000000000L
 
