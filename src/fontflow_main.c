@@ -338,7 +338,6 @@ void ffReadFont
 (
     FontData *font
 ){
-    u08         byte     = 0;
     u64         index    = 0;
     OffsetTable ofsTable = {0};
 
@@ -628,7 +627,6 @@ void ffReadFont
         else
         {
             FF_ERROR("unknown tag: '"PRI_SV"'", ARG_SV(table.tag));
-            return;
         }
     }
 }
@@ -781,9 +779,6 @@ void ffDrawGlyph
     // HACK: font size regulated here, which is... something.
     // TODO: actually use fontSize to regulate pixel font size!
     i16 s = 20;
-
-    // HACK: how many steps to be pixel-perfect?
-    f32 step = 1.0f / 128.0f;
 
     // TODO: hide thickness in release, really
     // #ifdef DEBUG
