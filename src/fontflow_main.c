@@ -787,6 +787,7 @@ f_internal void drawQuadCurve
     if((fro.x == to.x && to.x == inter.x) ||
        (fro.y == to.y && to.y == inter.y)
     ){
+        FF_TRACE("unnecessary bezier; drawing line instead.");
         drawLine(fro, to, imgData, imgWidth, bpp);
         return;
     }
@@ -803,6 +804,8 @@ f_internal void drawQuadCurve
 
     i16 prevX = 0;
 
+    // FIXME: this interpolates for every y, checks if x moved more than 1, and if so,
+    // then interpolates for x, but this doesn't catch every case in between.
     for(i16 y = fro.y; y < to.y; ++y)
     {
         f32 t = solveTforCurve(fro.y, inter.y, to.y, y);
