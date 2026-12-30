@@ -1,6 +1,7 @@
 #include "fontflow.h"
 #include "ff_print_macros.h"
 
+#include <math.h>
 #include <memory.h>
 #include <inttypes.h>
 
@@ -720,6 +721,48 @@ f_internal void drawLine
     }
 }
 
+f_internal f32 solveTforY
+(
+    i16 a,
+    i16 b,
+    i16 c,
+    i16 N
+){
+    if((a == 2*b - c) && (b != c))
+    {
+        f32 div = -1.0f * (2.0f*((f32)b - (f32)c));
+        f32 t   = (-2.0f*b + (f32)c + (f32)N) / div;
+
+        if(t == -0.0f)
+        {
+            t = 0.0f;
+        }
+
+        FF_ASSERT(t >= 0.0f, "t is negative: %f.", t);
+
+        FF_TRACE("SOLVED: t = %f", t);
+        return t;
+    }
+
+    f32 zeta = (-1.0f*a*c + a*N + b*b - 2.0f*b*N + c*N);
+    f32 div  = ((f32)a - 2.0f*(f32)b + (f32)c);
+    f32 t1   = ((sqrtf(zeta) + (f32)a - (f32)b) / div);
+    f32 t2   = ((sqrtf(zeta) - (f32)a + (f32)b) / div) * 1.0f;
+
+    f32 tPos = t1 > t2 ? t1 : t2;
+
+    if(tPos == -0.0f)
+    {
+        tPos = 0.0f;
+    }
+
+    FF_ASSERT(t1 >= 0.0f || t2 >= 0.0f,
+              "both t1 and t2 are negative: %f and %f.", t1, t2);
+
+    FF_TRACE("SOLVED: tPos = %f", tPos);
+    return tPos;
+}
+
 f_internal void drawQuadCurve
 (
     ffCoordinate fro,
@@ -732,23 +775,16 @@ f_internal void drawQuadCurve
     u64 xOffset = 0;
     u64 yOffset = 0;
 
-    // HACK: how many steps to be pixel-perfect?
-    // PERF: there's a better way to do this, without having to interpolate. D:
-
-    // TODO: we can solve t like so:
-    // if (a == 2b - c) && (b != c)
-    //     t = (-2b + c + N) / (2(b - c))
-    // else
-    //     zeta = (-a*c + a*N + b^2 - 2*b*N + c*N)
-    //     t1 =   ((sqrt(zeta) + a - b) / (a - 2b + c))
-    //     t2 = - ((sqrt(zeta) - a + b) / (a - 2b + c))
-    //
-    // where a, b, c are fro.y, inter.y and to.y.
+    // CURRENT: now, how do we use this?
+    // forall y
+    // {
+    //     solveTforY(fro.y, inter.y, to.y, y);
+    // }
 
     f32 step = 1.0f / 128.0f;
-    for(f32 t = 0; t < 1.0f; t += step)
+    for(f32 time = 0; time < 1.0f; time += step)
     {
-        ffCoordinate lerp = ffLerpBezier(fro, to, inter, t);
+        ffCoordinate lerp = ffLerpBezier(fro, to, inter, time);
 
         xOffset = (u64)(lerp.x) * bpp;
         yOffset = (u64)(lerp.y) * imgWidth * bpp;

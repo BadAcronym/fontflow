@@ -33,7 +33,8 @@ vendor/river2D/vendor/imgsurf/vendor/datasurf/vendor/puddle/src/pd_string_view.c
 -Lvendor/river2D/bin/$linkbuild \
 -Wextra -Wall -Wpedantic -Wconversion -Wshadow -Wsign-compare -Wtype-limits -Wunused \
 -fuse-ld=mold \
--lriver2Dcommon"
+-lriver2Dcommon \
+-lm"
 
 args_release="-O2"
 
