@@ -776,8 +776,6 @@ f_internal f32 solveTforCurve
         {
             t = 0.0f;
         }
-
-        FF_TRACE("SOLVED: t = %f", t);
         return t;
     }
 
@@ -799,8 +797,6 @@ f_internal f32 solveTforCurve
     {
         tPos = 0.0f;
     }
-
-    FF_TRACE("SOLVED: tPos = %f", tPos);
     return tPos;
 }
 
@@ -841,9 +837,6 @@ f_internal void drawQuadCurve
         ffCoordinate lerpStart = ffLerpBezier(fro, to, inter, t1);
         ffCoordinate lerpEnd   = ffLerpBezier(fro, to, inter, t2);
 
-        FF_TRACE("drawing line into bezier from (%"PRIi16", %"PRIi16") to (%"PRIi16
-                 ", %"PRIi16").", lerpStart.x, lerpStart.y, lerpEnd.x, lerpEnd.y);
-
         drawLine(lerpStart, lerpEnd, imgData, imgWidth, bpp);
     }
 }
@@ -860,7 +853,7 @@ void ffDrawGlyph
 ){
     // HACK: font size regulated here, which is... something.
     // TODO: actually use fontSize to regulate pixel font size!
-    i16 s = 20;
+    u16 s = 19;
 
     #ifdef DEBUG
     u08 thickness = 1;
@@ -989,15 +982,5 @@ void ffDrawGlyph
     }
 
     // TODO: fill in the glyph!
-    // probably for every row, look for a set pixel, then look for the next set pixel,
-    // fill in that range. always exclusive pairs of two, so we don't fill in any holes.
-    u64 endX = offsetX + (u64)(glyph->xMax - glyph->xMin) / (u64)s;
-    u64 endY = offsetY + (u64)(glyph->yMax - glyph->yMin) / (u64)s;
-    for(u64 y = offsetY; y < endY; ++y)
-    {
-        for(u64 x = offsetX; x < endX; ++x)
-        {
-            // fill in?
-        }
-    }
+    // instead of scanning the image, we can just iterate over saved curve points.
 }
