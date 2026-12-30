@@ -670,6 +670,8 @@ f_internal ffCoordinate ffLerpBezier
     return result;
 }
 
+// PERF: can opt this straight line to just... well, no interpolation
+// needed, really. It's just y = mx + b...
 f_internal void drawLine
 (
     ffCoordinate fro,
@@ -701,9 +703,6 @@ f_internal void drawLine
         return;
     }
 
-    // PERF: can opt this straight line to just... well, no interpolation
-    // needed, really. It's just y = mx + b...
-
     // HACK: how many steps to be pixel-perfect?
     f32 step = 1.0f / 128.0f;
     for(f32 t = 0; t < 1.0f; t += step)
@@ -721,7 +720,7 @@ f_internal void drawLine
     }
 }
 
-f_internal f32 solveTforY
+f_internal f32 solveTforCurve
 (
     i16 a,
     i16 b,
@@ -739,6 +738,7 @@ f_internal f32 solveTforY
         }
 
         FF_ASSERT(t >= 0.0f, "t is negative: %f.", t);
+        FF_ASSERT(t <= 1.0f, "t is unreachable: %f.", t);
 
         FF_TRACE("SOLVED: t = %f", t);
         return t;
@@ -746,18 +746,30 @@ f_internal f32 solveTforY
 
     f32 zeta = (-1.0f*a*c + a*N + b*b - 2.0f*b*N + c*N);
     f32 div  = ((f32)a - 2.0f*(f32)b + (f32)c);
+
+    FF_ASSERT(zeta >= 0.0f, "zeta is negative, cannot take sqrtf(%f).", zeta);
+
     f32 t1   = ((sqrtf(zeta) + (f32)a - (f32)b) / div);
     f32 t2   = ((sqrtf(zeta) - (f32)a + (f32)b) / div) * 1.0f;
 
-    f32 tPos = t1 > t2 ? t1 : t2;
+    FF_TRACE("a: %"PRIi16, a);
+    FF_TRACE("b: %"PRIi16, b);
+    FF_TRACE("c: %"PRIi16, c);
+    FF_TRACE("zeta: %f", zeta);
+    FF_TRACE("div: %f", div);
+
+    FF_ASSERT(t1 >= 0.0f || t2 >= 0.0f,
+              "both t1 and t2 are negative: %f and %f.", t1, t2);
+    FF_ASSERT(t1 <= 1.0f || t2 <= 1.0f,
+              "both t1 and t2 are unreachable: %f and %f.", t1, t2);
+
+    bool t1valid = t1 >= 0.0f && t1 <= 1.0f;
+    f32 tPos = t1valid ? t1 : t2;
 
     if(tPos == -0.0f)
     {
         tPos = 0.0f;
     }
-
-    FF_ASSERT(t1 >= 0.0f || t2 >= 0.0f,
-              "both t1 and t2 are negative: %f and %f.", t1, t2);
 
     FF_TRACE("SOLVED: tPos = %f", tPos);
     return tPos;
@@ -772,19 +784,73 @@ f_internal void drawQuadCurve
     u64          imgWidth,
     u08          bpp
 ){
+    if((fro.x == to.x && to.x == inter.x) ||
+       (fro.y == to.y && to.y == inter.y)
+    ){
+        drawLine(fro, to, imgData, imgWidth, bpp);
+        return;
+    }
+
     u64 xOffset = 0;
     u64 yOffset = 0;
 
-    // CURRENT: now, how do we use this?
-    // forall y
-    // {
-    //     solveTforY(fro.y, inter.y, to.y, y);
-    // }
-
-    f32 step = 1.0f / 128.0f;
-    for(f32 time = 0; time < 1.0f; time += step)
+    if(fro.y > to.y)
     {
-        ffCoordinate lerp = ffLerpBezier(fro, to, inter, time);
+        ffCoordinate tmp = to;
+        to  = fro;
+        fro = tmp;
+    }
+
+    i16 prevX = 0;
+
+    for(i16 y = fro.y; y < to.y; ++y)
+    {
+        f32 t = solveTforCurve(fro.y, inter.y, to.y, y);
+        ffCoordinate lerp = ffLerpBezier(fro, to, inter, t);
+
+        if(prevX && prevX != lerp.x && prevX != lerp.x + 1 && prevX != lerp.x - 1)
+        {
+            ffCoordinate tmpTo   = to;
+            ffCoordinate tmpFro  = fro;
+            i16          tmpLerp = lerp.x;
+
+            if(prevX > lerp.x)
+            {
+                to     = tmpFro;
+                fro    = tmpTo;
+                lerp.x = prevX;
+                prevX  = tmpLerp;
+            }
+
+            FF_TRACE("trying to fill gap between: %"PRIi16" and %"PRIi16,
+                     prevX, lerp.x);
+
+            for(i16 x = prevX; x < lerp.x; ++x)
+            {
+                FF_TRACE("x = %"PRIi16, x);
+                f32 t2 = solveTforCurve(fro.x, inter.x, to.x, x);
+                ffCoordinate lerp2 = ffLerpBezier(fro, to, inter, t2);
+
+                xOffset = (u64)(lerp2.x) * bpp;
+                yOffset = (u64)(lerp2.y) * imgWidth * bpp;
+
+                #ifdef DEBUG
+                imgData[yOffset + xOffset + 0] = 0;
+                imgData[yOffset + xOffset + 1] = 255;
+                imgData[yOffset + xOffset + 2] = 0;
+                continue;
+                #endif
+
+                imgData[yOffset + xOffset + 0] = 255;
+                imgData[yOffset + xOffset + 1] = 255;
+                imgData[yOffset + xOffset + 2] = 255;
+            }
+
+            to     = tmpTo;
+            fro    = tmpFro;
+            lerp.x = tmpLerp;
+        }
+        prevX = lerp.x;
 
         xOffset = (u64)(lerp.x) * bpp;
         yOffset = (u64)(lerp.y) * imgWidth * bpp;
@@ -800,6 +866,26 @@ f_internal void drawQuadCurve
         imgData[yOffset + xOffset + 1] = 255;
         imgData[yOffset + xOffset + 2] = 255;
     }
+
+    // f32 step = 1.0f / 128.0f;
+    // for(f32 time = 0; time < 1.0f; time += step)
+    // {
+    //     ffCoordinate lerp = ffLerpBezier(fro, to, inter, time);
+    //
+    //     xOffset = (u64)(lerp.x) * bpp;
+    //     yOffset = (u64)(lerp.y) * imgWidth * bpp;
+    //
+    //     #ifdef DEBUG
+    //     imgData[yOffset + xOffset + 0] = 255;
+    //     imgData[yOffset + xOffset + 1] = 0;
+    //     imgData[yOffset + xOffset + 2] = 0;
+    //     continue;
+    //     #endif
+    //
+    //     imgData[yOffset + xOffset + 0] = 255;
+    //     imgData[yOffset + xOffset + 1] = 255;
+    //     imgData[yOffset + xOffset + 2] = 255;
+    // }
 }
 
 void ffDrawGlyph
