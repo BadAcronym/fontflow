@@ -669,6 +669,7 @@ f_internal void drawLine
     u64          imgWidth,
     u08          bpp
 ){
+    u64 xOffset = 0;
     u64 yOffset = 0;
     if(fro.y == to.y)
     {
@@ -686,7 +687,41 @@ f_internal void drawLine
         u08 *start = imgData + yOffset + xOffsetStart;
         u08 *end   = imgData + yOffset + xOffsetEnd;
 
-        memset(start, 255, (u64)(end - start));
+        u64 size = (u64)(end - start);
+        if(!size)
+        {
+            size = 3;
+        }
+
+        memset(start, 255, size);
+        return;
+    }
+    else if(fro.x == to.x)
+    {
+        xOffset = (u64)fro.x * bpp;
+
+        u64 yOffsetStart = (u64)fro.y;
+        u64 yOffsetEnd   = (u64)to.y;
+
+        if(yOffsetStart > yOffsetEnd)
+        {
+            yOffsetStart = (u64)to.y;
+            yOffsetEnd   = (u64)fro.y;
+        }
+
+        for(u64 y = yOffsetStart; y < yOffsetEnd; ++y)
+        {
+            #ifdef DEBUG
+            imgData[y * imgWidth * bpp + xOffset + 0] = 255;
+            imgData[y * imgWidth * bpp + xOffset + 1] = 0;
+            imgData[y * imgWidth * bpp + xOffset + 2] = 0;
+            continue;
+            #endif
+            imgData[y * imgWidth * bpp + xOffset + 0] = 255;
+            imgData[y * imgWidth * bpp + xOffset + 1] = 255;
+            imgData[y * imgWidth * bpp + xOffset + 2] = 255;
+        }
+
         return;
     }
 
@@ -798,7 +833,7 @@ f_internal void drawQuadCurve
         f32 t1 = solveTforCurve(fro.y, inter.y, to.y, y);
         f32 t2 = solveTforCurve(fro.y, inter.y, to.y, y + 1);
 
-        if(t1 < 0.0f || t1 > 1.0f || t2 < 0.0f || t2 > 1.0f)
+        if(!(t1 >= 0.0f && t1 <= 1.0f && t2 >= 0.0f && t2 <= 1.0f))
         {
             continue;
         }
@@ -820,17 +855,16 @@ void ffDrawGlyph
     u64  imgWidth,
     f32  fontSize,
     u08  bpp,
-    i16  offsetX,
-    i16  offsetY
+    u64  offsetX,
+    u64  offsetY
 ){
     // HACK: font size regulated here, which is... something.
     // TODO: actually use fontSize to regulate pixel font size!
     i16 s = 20;
 
-    // TODO: hide thickness in release, really
-    // #ifdef DEBUG
+    #ifdef DEBUG
     u08 thickness = 1;
-    // #endif
+    #endif
 
     u16 contourStart = 0;
 
@@ -860,20 +894,23 @@ void ffDrawGlyph
             u16 j = contourStart + ((segment + 1) % count);
             u16 k = contourStart + ((segment + 2) % count);
 
+            // FIXME: really shouldn't be casting the offsets to i16, but rather keeping
+            // all of this in its original coordinates until it's time to draw?
+
             currOnCurve = glyph->flags[i] & FF_FLAG_ON_CURVE_POINT;
-            glyphPoint.x = offsetX + (glyph->xCoordinates[i] - glyph->xMin) / s;
-            glyphPoint.y = offsetY + (glyph->yMax -
-                                      glyph->yCoordinates[i] - glyph->yMin) / s;
+            glyphPoint.x = (i16)offsetX + (glyph->xCoordinates[i] - glyph->xMin) / s;
+            glyphPoint.y = (i16)offsetY + (glyph->yMax -
+                                           glyph->yCoordinates[i] - glyph->yMin) / s;
 
             nextOnCurve = glyph->flags[j] & FF_FLAG_ON_CURVE_POINT;
-            next.x = offsetX + (glyph->xCoordinates[j] - glyph->xMin) / s;
-            next.y = offsetY + (glyph->yMax -
-                               glyph->yCoordinates[j] - glyph->yMin) / s;
+            next.x = (i16)offsetX + (glyph->xCoordinates[j] - glyph->xMin) / s;
+            next.y = (i16)offsetY + (glyph->yMax -
+                                     glyph->yCoordinates[j] - glyph->yMin) / s;
 
             afterNextOnCurve = glyph->flags[k] & FF_FLAG_ON_CURVE_POINT;
-            afterNext.x = offsetX + (glyph->xCoordinates[k] - glyph->xMin) / s;
-            afterNext.y = offsetY + (glyph->yMax -
-                                    glyph->yCoordinates[k] - glyph->yMin) / s;
+            afterNext.x = (i16)offsetX + (glyph->xCoordinates[k] - glyph->xMin) / s;
+            afterNext.y = (i16)offsetY + (glyph->yMax -
+                                          glyph->yCoordinates[k] - glyph->yMin) / s;
 
             u64 yOffset = 0;
             u64 xOffset = 0;
@@ -949,5 +986,18 @@ void ffDrawGlyph
         }
 
         contourStart = contourEnd + 1;
+    }
+
+    // TODO: fill in the glyph!
+    // probably for every row, look for a set pixel, then look for the next set pixel,
+    // fill in that range. always exclusive pairs of two, so we don't fill in any holes.
+    u64 endX = offsetX + (u64)(glyph->xMax - glyph->xMin) / (u64)s;
+    u64 endY = offsetY + (u64)(glyph->yMax - glyph->yMin) / (u64)s;
+    for(u64 y = offsetY; y < endY; ++y)
+    {
+        for(u64 x = offsetX; x < endX; ++x)
+        {
+            // fill in?
+        }
     }
 }
