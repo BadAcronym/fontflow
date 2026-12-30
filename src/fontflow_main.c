@@ -1,6 +1,9 @@
 #include "fontflow.h"
 #include "ff_print_macros.h"
 
+#include "pd_dyn_arr.h"
+#include "pd_int_types.h"
+
 #include <math.h>
 #include <memory.h>
 #include <inttypes.h>
@@ -665,10 +668,13 @@ f_internal void drawLine
 (
     ffCoordinate fro,
     ffCoordinate to,
+    pdArr(u64)   *pixelOffsets,
     u08          *imgData,
     u64          imgWidth,
     u08          bpp
 ){
+    pdArr(u64) offsetArr = *pixelOffsets;
+
     u64 xOffset = 0;
     u64 yOffset = 0;
     if(fro.y == to.y)
@@ -687,13 +693,17 @@ f_internal void drawLine
         u08 *start = imgData + yOffset + xOffsetStart;
         u08 *end   = imgData + yOffset + xOffsetEnd;
 
-        u64 size = (u64)(end - start);
-        if(!size)
+        u64 byteSize = (u64)(end - start);
+        if(!byteSize)
         {
-            size = 3;
+            byteSize = 3;
         }
 
-        memset(start, 255, size);
+        pdArrPush(offsetArr, (yOffset + xOffsetEnd));
+
+        memset(start, 255, byteSize);
+
+        *pixelOffsets = offsetArr;
         return;
     }
     else if(fro.x == to.x)
@@ -711,17 +721,23 @@ f_internal void drawLine
 
         for(u64 y = yOffsetStart; y < yOffsetEnd; ++y)
         {
+            u64 baseOffset = y * imgWidth * bpp + xOffset;
+
+            pdArrPush(offsetArr, baseOffset);
+
             #ifdef DEBUG
-            imgData[y * imgWidth * bpp + xOffset + 0] = 255;
-            imgData[y * imgWidth * bpp + xOffset + 1] = 0;
-            imgData[y * imgWidth * bpp + xOffset + 2] = 0;
+            imgData[baseOffset + 0] = 255;
+            imgData[baseOffset + 1] = 0;
+            imgData[baseOffset + 2] = 0;
             continue;
             #endif
-            imgData[y * imgWidth * bpp + xOffset + 0] = 255;
-            imgData[y * imgWidth * bpp + xOffset + 1] = 255;
-            imgData[y * imgWidth * bpp + xOffset + 2] = 255;
+
+            imgData[baseOffset + 0] = 255;
+            imgData[baseOffset + 1] = 255;
+            imgData[baseOffset + 2] = 255;
         }
 
+        *pixelOffsets = offsetArr;
         return;
     }
 
@@ -733,11 +749,13 @@ f_internal void drawLine
 
     for(;;)
     {
-        u64 offset = ((u64)fro.y * imgWidth + (u64)fro.x) * bpp;
+        u64 baseOffset = ((u64)fro.y * imgWidth + (u64)fro.x) * bpp;
 
-        imgData[offset + 0] = 255;
-        imgData[offset + 1] = 255;
-        imgData[offset + 2] = 255;
+        pdArrPush(offsetArr, baseOffset);
+
+        imgData[baseOffset + 0] = 255;
+        imgData[baseOffset + 1] = 255;
+        imgData[baseOffset + 2] = 255;
 
         if(fro.x == to.x && fro.y == to.y)
         {
@@ -758,6 +776,8 @@ f_internal void drawLine
             fro.y += sy;
         }
     }
+
+    *pixelOffsets = offsetArr;
 }
 
 f_internal f32 solveTforCurve
@@ -805,6 +825,7 @@ f_internal void drawQuadCurve
     ffCoordinate fro,
     ffCoordinate to,
     ffCoordinate inter,
+    pdArr(u64)   *pixelOffsets,
     u08          *imgData,
     u64          imgWidth,
     u08          bpp
@@ -813,7 +834,7 @@ f_internal void drawQuadCurve
        (fro.y == to.y && to.y == inter.y)
     ){
         FF_TRACE("unnecessary interpolation; drawing line instead.");
-        drawLine(fro, to, imgData, imgWidth, bpp);
+        drawLine(fro, to, pixelOffsets, imgData, imgWidth, bpp);
         return;
     }
 
@@ -837,7 +858,7 @@ f_internal void drawQuadCurve
         ffCoordinate lerpStart = ffLerpBezier(fro, to, inter, t1);
         ffCoordinate lerpEnd   = ffLerpBezier(fro, to, inter, t2);
 
-        drawLine(lerpStart, lerpEnd, imgData, imgWidth, bpp);
+        drawLine(lerpStart, lerpEnd, pixelOffsets, imgData, imgWidth, bpp);
     }
 }
 
@@ -853,13 +874,15 @@ void ffDrawGlyph
 ){
     // HACK: font size regulated here, which is... something.
     // TODO: actually use fontSize to regulate pixel font size!
-    u16 s = 19;
+    u16 s = 25;
 
     #ifdef DEBUG
     u08 thickness = 1;
     #endif
 
     u16 contourStart = 0;
+
+    pdArr(u64) pixelOffsets = 0;
 
     if(glyph->numberOfContours < 0)
     {
@@ -933,7 +956,7 @@ void ffDrawGlyph
             if(currOnCurve && nextOnCurve)
             {
                 FF_TRACE("ON -> ON");
-                drawLine(glyphPoint, next, imgData, imgWidth, bpp);
+                drawLine(glyphPoint, next, &pixelOffsets, imgData, imgWidth, bpp);
             }
             else if(nextOnCurve)
             {
@@ -943,7 +966,8 @@ void ffDrawGlyph
             else if(currOnCurve && !nextOnCurve && afterNextOnCurve)
             {
                 FF_TRACE("ON -> OFF -> ON");
-                drawQuadCurve(glyphPoint, afterNext, next, imgData, imgWidth, bpp);
+                drawQuadCurve(glyphPoint, afterNext, next, &pixelOffsets, imgData,
+                              imgWidth, bpp);
             }
             else if(currOnCurve && !nextOnCurve && !afterNextOnCurve)
             {
@@ -952,7 +976,8 @@ void ffDrawGlyph
                 ffCoordinate onCurve;
                 onCurve.x = (next.x + afterNext.x) / 2;
                 onCurve.y = (next.y + afterNext.y) / 2;
-                drawQuadCurve(glyphPoint, onCurve, next, imgData, imgWidth, bpp);
+                drawQuadCurve(glyphPoint, onCurve, next, &pixelOffsets,
+                              imgData, imgWidth, bpp);
             }
             else if(!currOnCurve && !nextOnCurve && afterNextOnCurve)
             {
@@ -961,7 +986,8 @@ void ffDrawGlyph
                 ffCoordinate onCurve;
                 onCurve.x = (glyphPoint.x + next.x) / 2;
                 onCurve.y = (glyphPoint.y + next.y) / 2;
-                drawQuadCurve(onCurve, afterNext, next, imgData, imgWidth, bpp);
+                drawQuadCurve(onCurve, afterNext, next, &pixelOffsets,
+                              imgData, imgWidth, bpp);
             }
             else if(!currOnCurve && !nextOnCurve && !afterNextOnCurve)
             {
@@ -974,13 +1000,35 @@ void ffDrawGlyph
                 ffCoordinate secondOnCurve;
                 secondOnCurve.x = (next.x + afterNext.x) / 2;
                 secondOnCurve.y = (next.y + afterNext.y) / 2;
-                drawQuadCurve(onCurve, secondOnCurve, next, imgData, imgWidth, bpp);
+                drawQuadCurve(onCurve, secondOnCurve, next, &pixelOffsets,
+                              imgData, imgWidth, bpp);
             }
         }
 
         contourStart = contourEnd + 1;
     }
 
-    // TODO: fill in the glyph!
-    // instead of scanning the image, we can just iterate over saved curve points.
+    if(!pixelOffsets)
+    {
+        return;
+    }
+
+    pdArrSort(pixelOffsets);
+
+    // CURRENT: fill in the glyph!
+    size iterSize = pdArrSize(pixelOffsets) - 1;
+    for(size i = 0; i < iterSize; ++i)
+    {
+        // TODO: if the difference between the current and next points is bigger than
+        // the remaining width in this row, then we can immediately skip this check.
+
+        // TODO: we need to ignore short lines: 110000000011, only want to fill in 0s
+        // if(point has partner along X axis)
+        // {
+        //     memset(range)
+        //     skip to next point (partner);
+        // }
+    }
+
+    pdArrFree(pixelOffsets);
 }

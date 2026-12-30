@@ -36,6 +36,9 @@ f_internal void ffInit
         pdArrPush(alphabet, (u16)('Z' - i));
     }
 
+    pdArrPush(alphabet, '?');
+    pdArrPush(alphabet, 200); //...
+
     glyf *glyphs = ffFindGlyphs(font, alphabet);
 
     rvCreateImage(engine, &engine->planes[FF_BG0], 640, 360);
@@ -50,12 +53,16 @@ f_internal void ffInit
     RiverImage img = engine->planes[FF_BG0];
 
     // Aa
-    ffDrawGlyph(&glyphs[0], img.data, img.width, 0, RV_BPP, 10, 10);
-    ffDrawGlyph(&glyphs[1], img.data, img.width, 0, RV_BPP, 90, 25);
+    ffDrawGlyph(&glyphs[2], img.data, img.width, 0, RV_BPP, 10, 10);
+    ffDrawGlyph(&glyphs[3], img.data, img.width, 0, RV_BPP, 90, 25);
 
     // Bb
-    ffDrawGlyph(&glyphs[2], img.data, img.width, 0, RV_BPP, 160, 11);
-    ffDrawGlyph(&glyphs[3], img.data, img.width, 0, RV_BPP, 225, 5);
+    ffDrawGlyph(&glyphs[4], img.data, img.width, 0, RV_BPP, 160, 11);
+    ffDrawGlyph(&glyphs[5], img.data, img.width, 0, RV_BPP, 225, 5);
+
+    // Misc
+    ffDrawGlyph(&glyphs[0], img.data, img.width, 0, RV_BPP, 15, 111);
+    ffDrawGlyph(&glyphs[1], img.data, img.width, 0, RV_BPP, 90, 105);
 
     rvSyncImage(engine, &img, true);
 
