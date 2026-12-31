@@ -248,13 +248,13 @@ extern glyf readGlyph
     u32      glyph
 );
 
-extern void ffDrawGlyph
+extern void ffDrawGlyph32
 (
     glyf *glyph,
-    u08  *imgData,
+    u32  *imgData,
     u64  imgWidth,
     f32  fontSize,
-    u08  bpp,
+    u32  colour,
     u64  offsetX,
     u64  offsetY
 );

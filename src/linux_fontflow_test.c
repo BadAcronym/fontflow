@@ -52,17 +52,19 @@ f_internal void ffInit
 
     RiverImage img = engine->planes[FF_BG0];
 
+    u32 white = 0xFFFFFFFF;
+
     // Aa
-    ffDrawGlyph(&glyphs[2], img.data, img.width, 0, RV_BPP, 10, 10);
-    ffDrawGlyph(&glyphs[3], img.data, img.width, 0, RV_BPP, 90, 25);
+    ffDrawGlyph32(&glyphs[2], (u32*)img.data, img.width, 0, white, 10, 10);
+    ffDrawGlyph32(&glyphs[3], (u32*)img.data, img.width, 0, white, 90, 25);
 
     // Bb
-    ffDrawGlyph(&glyphs[4], img.data, img.width, 0, RV_BPP, 160, 11);
-    ffDrawGlyph(&glyphs[5], img.data, img.width, 0, RV_BPP, 225, 5);
+    ffDrawGlyph32(&glyphs[4], (u32*)img.data, img.width, 0, white, 160, 11);
+    ffDrawGlyph32(&glyphs[5], (u32*)img.data, img.width, 0, white, 225,  5);
 
     // Misc
-    ffDrawGlyph(&glyphs[0], img.data, img.width, 0, RV_BPP, 15, 111);
-    ffDrawGlyph(&glyphs[1], img.data, img.width, 0, RV_BPP, 90, 105);
+    ffDrawGlyph32(&glyphs[0], (u32*)img.data, img.width, 0, white, 15, 111);
+    ffDrawGlyph32(&glyphs[1], (u32*)img.data, img.width, 0, white, 90, 105);
 
     rvSyncImage(engine, &img, true);
 
