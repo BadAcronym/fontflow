@@ -10,9 +10,13 @@ f_internal void readCmapFormat_0
     u08 *subtableData,
     u64 *subIndex
 ){
-    u08 *glyphIndexArray = subtableData + (*subIndex);
+    // u08 *glyphIndexArray = subtableData + (*subIndex);
 
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 0 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_2
@@ -23,7 +27,11 @@ f_internal void readCmapFormat_2
     // u16 subHeaderKeys[256]
     // u16 * 4 subHeaders[variable]
 
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 2 unimplemented.");
+    //
 }
 
 f_internal bool verifyIDs
@@ -101,8 +109,13 @@ f_internal void readCmapFormat_4
     font->cmap.endCode = (u16*)(&subtableData[(*subIndex)]);
     (*subIndex) += segCount * 2;
 
+    #ifdef DEBUG
     u16 reservedPad  = (u16)(subtableData[(*subIndex)++] << 8);
     reservedPad     |= subtableData[(*subIndex)++];
+    #else
+    *subIndex += 2;
+    #endif
+
     FF_TRACE("reservedPad:           %"PRIu16, reservedPad);
 
     FF_ASSERT(!reservedPad, "reservedPad in cmap subtable format 4 needs to be 0.");
@@ -124,7 +137,11 @@ f_internal void readCmapFormat_6
     u08 *subtableData,
     u64 *subIndex
 ){
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 6 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_8
@@ -132,7 +149,11 @@ f_internal void readCmapFormat_8
     u08 *subtableData,
     u64 *subIndex
 ){
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 8 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_10
@@ -140,7 +161,11 @@ f_internal void readCmapFormat_10
     u08 *subtableData,
     u64 *subIndex
 ){
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 10 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_12
@@ -154,7 +179,13 @@ f_internal void readCmapFormat_12
         nGroups |= (u32)subtableData[(*subIndex)++] << (3 - i) * 8;
     }
     FF_TRACE("nGroups:             %"PRIu32, nGroups);
+
+    //
+    (void)subtableData;
+    (void)subIndex;
+    (void)nGroups;
     FF_WARN("cmap subtableFormat 12 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_13
@@ -162,7 +193,11 @@ f_internal void readCmapFormat_13
     u08 *subtableData,
     u64 *subIndex
 ){
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 13 unimplemented.");
+    //
 }
 
 f_internal void readCmapFormat_14
@@ -170,7 +205,11 @@ f_internal void readCmapFormat_14
     u08 *subtableData,
     u64 *subIndex
 ){
+    //
+    (void)subtableData;
+    (void)subIndex;
     FF_WARN("cmap subtableFormat 14 unimplemented.");
+    //
 }
 
 void readTable_cmap
@@ -181,8 +220,12 @@ void readTable_cmap
     u64 index     = 0;
     u08 *cmapData = font->data + entry->offset;
 
+    #ifdef DEBUG
     u16 cmapVersion  = (u16)(cmapData[index++] << 8);
     cmapVersion     |= cmapData[index++];
+    #else
+    index += 2;
+    #endif
 
     u16 cmapSubtables  = (u16)(cmapData[index++] << 8);
     cmapSubtables     |= cmapData[index++];
@@ -238,126 +281,130 @@ void readTable_cmap
         if(infos[i].subtableFormat == 4)
         {
             info = infos[i];
-            goto chosen;
+            break;
         }
     }
 
-chosen:
+    u32 length   = 0;
+    u32 language = 0;
+
+    #ifdef DEBUG
+    u16 reserved = 0;
+    #endif
+
+    bool needsLenLang = info.subtableFormat == 0  || info.subtableFormat == 2 ||
+                        info.subtableFormat == 4  || info.subtableFormat == 6;
+
+    bool needsReserved = info.subtableFormat == 8  || info.subtableFormat == 10 ||
+                         info.subtableFormat == 12 || info.subtableFormat == 12;
+
+    bool needsLen32    = needsReserved || info.subtableFormat == 14;
+
+    if(needsLenLang)
     {
-        u32 length   = 0;
-        u32 language = 0;
-        u16 reserved = 0;
+        length  = (u16)(info.subtableData[info.subIndex++] << 8);
+        length |= info.subtableData[info.subIndex++];
+        FF_TRACE("length:                %"PRIu16, length);
 
-        bool needsLenLang = info.subtableFormat == 0  || info.subtableFormat == 2 ||
-                            info.subtableFormat == 4  || info.subtableFormat == 6;
+        language  = (u16)(info.subtableData[info.subIndex++] << 8);
+        language |= info.subtableData[info.subIndex++];
+        FF_TRACE("language:              %"PRIu16, language);
 
-        bool needsReserved = info.subtableFormat == 8  || info.subtableFormat == 10 ||
-                             info.subtableFormat == 12 || info.subtableFormat == 12;
+        if(language && info.platformID != FF_PLATFORM_ID_MACINTOSH)
+        {
+            FF_ERROR("language code %"PRIu16" undefined for platform ID %"PRIu16".",
+                     language, info.platformID);
+        }
+    }
+    else if(needsReserved)
+    {
+        #ifdef DEBUG
+        reserved  = (u16)(info.subtableData[info.subIndex++] << 8);
+        reserved |= info.subtableData[info.subIndex++];
+        #else
+        info.subIndex += 2;
+        #endif
+        FF_TRACE("reserved:              %"PRIu16, reserved);
+    }
 
-        bool needsLen32    = needsReserved || info.subtableFormat == 14;
+    if(needsLen32)
+    {
+        length = 0;
+        for(u08 i = 0; i < 4; ++i)
+        {
+            length |= (u32)info.subtableData[info.subIndex++] << (3 - i) * 8;
+        }
+        FF_TRACE("length:                %"PRIu32, length);
+    }
+    if(needsReserved)
+    {
+        language = 0;
+        for(u08 i = 0; i < 4; ++i)
+        {
+            language |= (u32)info.subtableData[info.subIndex++] << (3 - i) * 8;
+        }
+        FF_TRACE("language:              %"PRIu32, language);
+    }
 
-        if(needsLenLang)
-        {
-            length  = (u16)(info.subtableData[info.subIndex++] << 8);
-            length |= info.subtableData[info.subIndex++];
-            FF_TRACE("length:                %"PRIu16, length);
+    font->cmap.subtableFormat = info.subtableFormat;
+    font->cmap.length         = length;
+    font->cmap.language       = language;
 
-            language  = (u16)(info.subtableData[info.subIndex++] << 8);
-            language |= info.subtableData[info.subIndex++];
-            FF_TRACE("language:              %"PRIu16, language);
+    if(info.subtableFormat == 0)
+    {
+        FF_ASSERT(length == 262, "length of cmap subtable format 0 has to be 262, "
+                  "but is: %" PRIu16, length);
 
-            if(language && info.platformID != FF_PLATFORM_ID_MACINTOSH)
-            {
-                FF_ERROR("language code %"PRIu16" undefined for platform ID %"PRIu16".",
-                         language, info.platformID);
-            }
-        }
-        else if(needsReserved)
-        {
-            reserved  = (u16)(info.subtableData[info.subIndex++] << 8);
-            reserved |= info.subtableData[info.subIndex++];
-            FF_TRACE("reserved:              %"PRIu16, reserved);
-        }
+        readCmapFormat_0(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 2)
+    {
+        readCmapFormat_2(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 4)
+    {
+        readCmapFormat_4(font, &info);
+    }
+    else if(info.subtableFormat == 6)
+    {
+        readCmapFormat_6(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 8)
+    {
+        FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
+                  "8.");
+        readCmapFormat_8(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 10)
+    {
+        FF_ASSERT(reserved == 10, "reserved needs to be 0 for cmap subtable format "
+                  "10.");
+        readCmapFormat_10(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 12)
+    {
+        FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
+                  "12.");
 
-        if(needsLen32)
-        {
-            length = 0;
-            for(u08 i = 0; i < 4; ++i)
-            {
-                length |= (u32)info.subtableData[info.subIndex++] << (3 - i) * 8;
-            }
-            FF_TRACE("length:                %"PRIu32, length);
-        }
-        if(needsReserved)
-        {
-            language = 0;
-            for(u08 i = 0; i < 4; ++i)
-            {
-                language |= (u32)info.subtableData[info.subIndex++] << (3 - i) * 8;
-            }
-            FF_TRACE("language:              %"PRIu32, language);
-        }
-
-        font->cmap.subtableFormat = info.subtableFormat;
-        font->cmap.length         = length;
-        font->cmap.language       = language;
-
-        if(info.subtableFormat == 0)
-        {
-            FF_ASSERT(length == 262, "length of cmap subtable format 0 has to be 262, "
-                      "but is: %" PRIu16, length);
-
-            readCmapFormat_0(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 2)
-        {
-            readCmapFormat_2(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 4)
-        {
-            readCmapFormat_4(font, &info);
-        }
-        else if(info.subtableFormat == 6)
-        {
-            readCmapFormat_6(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 8)
-        {
-            FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
-                      "8.");
-            readCmapFormat_8(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 10)
-        {
-            FF_ASSERT(reserved == 10, "reserved needs to be 0 for cmap subtable format "
-                      "10.");
-            readCmapFormat_10(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 12)
-        {
-            FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
-                      "12.");
-
-            readCmapFormat_12(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 13)
-        {
-            FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
-                      "13.");
-            readCmapFormat_13(info.subtableData, &info.subIndex);
-        }
-        else if(info.subtableFormat == 14)
-        {
-            FF_WARN("cmap subtableFormat of %"PRIu16" unimplemented.",
-                    info.subtableFormat);
-            readCmapFormat_14(info.subtableData, &info.subIndex);
-        }
-        else
-        {
-            FF_ERROR("the cmap subtable format %"PRIu16" is unknown.",
-                     info.subtableFormat);
-            return;
-        }
+        readCmapFormat_12(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 13)
+    {
+        FF_ASSERT(reserved == 0, "reserved needs to be 0 for cmap subtable format "
+                  "13.");
+        readCmapFormat_13(info.subtableData, &info.subIndex);
+    }
+    else if(info.subtableFormat == 14)
+    {
+        FF_WARN("cmap subtableFormat of %"PRIu16" unimplemented.",
+                info.subtableFormat);
+        readCmapFormat_14(info.subtableData, &info.subIndex);
+    }
+    else
+    {
+        FF_ERROR("the cmap subtable format %"PRIu16" is unknown.",
+                 info.subtableFormat);
+        return;
     }
 
     pdArrFree(infos);

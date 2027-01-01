@@ -21,6 +21,7 @@ fi
 
 args_always="-DBUILD_LINUX \
 src/fontflow_main.c \
+src/fontflow_render.c \
 src/fontflow_cmap.c \
 src/fontflow_glyf.c \
 src/linux_fontflow_test.c \
